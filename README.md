@@ -10,9 +10,9 @@ Application de suivi des concentrés et mélanges finis.
 
 ## Configuration nécessaire
 1. Créer un projet sur Supabase.
-2. Ouvrir SQL Editor et exécuter le contenu de supabase.sql.
+2. Ouvrir SQL Editor et exécuter tout le contenu de supabase.sql.
 3. Dans Project Settings > API, copier l'URL du projet et la clé anon/public.
-4. Dans index.html, remplacer les deux valeurs REM P LACER indiquées (sans espaces : REMplacer exactement les chaînes REMPLACER_PAR_URL_SUPABASE et REMPLACER_PAR_CLE_PUBLIQUE_SUPABASE).
+4. Dans index.html, remplacer la valeur REMPLACER_PAR_URL_SUPABASE par l'URL du projet, puis REMPLACER_PAR_CLE_PUBLIQUE_SUPABASE par la clé anon/public.
 5. Dans Authentication > Users, créer les deux comptes (toi et ton ami) avec leurs e-mails et mots de passe.
 6. Promouvoir ton compte administrateur dans SQL Editor en remplaçant TON_EMAIL :
    update public.profiles set role='admin' where id=(select id from auth.users where email='TON_EMAIL');
