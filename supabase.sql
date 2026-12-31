@@ -1,0 +1,19 @@
+-- DOSI TRACK : à exécuter dans Supabase > SQL Editor
+create table if not exists public.profiles(id uuid primary key references auth.users(id) on delete cascade,role text not null default 'tester' check(role in ('admin','tester')),created_at timestamptz not null default now());
+create or replace function public.new_dosi_profile() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.profiles(id,role) values(new.id,'tester') on conflict(id) do nothing; return new; end; $$;
+drop trigger if exists dosi_user_created on auth.users;
+create trigger dosi_user_created after insert on auth.users for each row execute procedure public.new_dosi_profile();
+create table if not exists public.products(id uuid primary key default gen_random_uuid(),category text not null check(category in ('concentre','melange')),name text not null,dosage numeric(5,2) not null check(dosage between 0 and 100),notes text not null default '',photo_url text,created_at timestamptz not null default now());
+create table if not exists public.reviews(id uuid primary key default gen_random_uuid(),product_id uuid not null references public.products(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,rating text not null check(rating in ('Pas assez','Parfait','Trop dosé')),created_at timestamptz not null default now(),unique(product_id,user_id));
+alter table public.profiles enable row level security; alter table public.products enable row level security; alter table public.reviews enable row level security;
+create or replace function public.is_dosi_admin() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.profiles where id=(select auth.uid()) and role='admin'); $$;
+drop policy if exists "profile own read" on public.profiles; create policy "profile own read" on public.profiles for select to authenticated using(id=(select auth.uid()));
+drop policy if exists "products read signed in" on public.products; create policy "products read signed in" on public.products for select to authenticated using(true);
+drop policy if exists "admin products all" on public.products; create policy "admin products all" on public.products for all to authenticated using(public.is_dosi_admin()) with check(public.is_dosi_admin());
+drop policy if exists "reviews read signed in" on public.reviews; create policy "reviews read signed in" on public.reviews for select to authenticated using(true);
+drop policy if exists "tester insert own review" on public.reviews; create policy "tester insert own review" on public.reviews for insert to authenticated with check(user_id=(select auth.uid()) and not public.is_dosi_admin());
+drop policy if exists "tester update own review" on public.reviews; create policy "tester update own review" on public.reviews for update to authenticated using(user_id=(select auth.uid()) and not public.is_dosi_admin()) with check(user_id=(select auth.uid()) and not public.is_dosi_admin());
+drop policy if exists "admin reviews all" on public.reviews; create policy "admin reviews all" on public.reviews for all to authenticated using(public.is_dosi_admin()) with check(public.is_dosi_admin());
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('product-photos','product-photos',true,5242880,array['image/jpeg','image/png','image/webp','image/heic']) on conflict(id) do nothing;
+drop policy if exists "admin upload photos" on storage.objects; create policy "admin upload photos" on storage.objects for insert to authenticated with check(bucket_id='product-photos' and public.is_dosi_admin());
+drop policy if exists "admin delete photos" on storage.objects; create policy "admin delete photos" on storage.objects for delete to authenticated using(bucket_id='product-photos' and public.is_dosi_admin());
